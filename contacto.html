@@ -57,18 +57,15 @@
     <div><label for="phone">Teléfono (opcional)</label><input id="phone" name="phone" type="tel"></div>
     <div><label for="vehicle">Vehículo (año, marca y modelo)</label><input id="vehicle" name="vehicle" required></div>
     <div><label for="service">Servicio</label>
-      <select id="service" name="service">
-        <option>Paquete Recon</option>
-        <option>Paquete Execution</option>
-        <option>Paquete Command Reset</option>
-        <option>Corrección de pintura</option>
-        <option>Recubrimiento cerámico</option>
-        <option>Otro servicio de detallado</option>
-      </select>
+      <select id="service" name="service" required><option value="" disabled selected>Selecciona un servicio</option><option value="exterior">Exterior Assault</option><option value="recon">Recon</option><option value="execution">Execution</option><option value="reset">Command Reset</option><option value="control">Command &amp; Control</option><option value="paint1">One-Step Paint Correction</option><option value="paint2">Two-Step Paint Correction</option><option value="paint3">Three-Step Paint Correction</option><option value="headlights">Headlight Restoration</option><option value="ceramic">Recubrimiento cerámico</option><option value="fleet">Servicio para flotillas</option><option value="maintenance">Mantenimiento</option><option value="engine">Limpieza de motor</option><option value="other">Otro servicio / No estoy seguro</option></select>
     </div>
+    <div><label for="vehicleType">Tipo de vehículo</label><select id="vehicleType" name="vehicleType" required><option value="" disabled selected>Selecciona el tipo</option><option value="car">Carro</option><option value="suv">SUV (3 filas para detallado; SUV para corrección de pintura)</option><option value="truck">Pickup / Truck</option><option value="other">Otro tipo de vehículo</option></select></div>
+    <div class="quote-estimate" id="price-summary" role="status" aria-live="polite">Selecciona el servicio y tipo de vehículo para ver el precio.</div>
+    <div><label for="location">Modalidad</label><select id="location" name="location"><option value="Por confirmar">Por confirmar</option><option value="A domicilio">A domicilio</option><option value="En taller">En taller</option></select></div>
+    <div class="quote-date"><div><label for="date">Fecha preferida (opcional)</label><input id="date" name="date" type="date"></div><div><label for="time">Hora preferida (opcional)</label><input id="time" name="time" type="time"></div></div>
     <div><label for="notes">Detalles (opcional)</label><textarea id="notes" name="notes"></textarea></div>
     <button class="btn red" type="submit">Enviar por WhatsApp »</button>
-    <p style="font-size:12px;color:#8c7a62;margin:0">Al enviar se abre WhatsApp con tu mensaje listo. Solo confirma y envíalo.</p>
+    <p style="font-size:12px;color:#8c7a62;margin:0">Se abrirá WhatsApp con tu solicitud y precio del catálogo. Envía el mensaje para solicitar disponibilidad. La cita no está confirmada hasta recibir respuesta.</p>
   </form>
 </div>
 </section>
@@ -97,17 +94,18 @@
 
 <script>
 document.querySelector('.y').textContent=new Date().getFullYear();
-document.getElementById('quote').addEventListener('submit',function(e){
-  e.preventDefault();
-  const d=new FormData(this);
-  const msg="Hola FITZ'S Tactical Details, quiero una cotización.\n"+
-    "Nombre: "+d.get('name')+"\n"+
-    "Teléfono: "+(d.get('phone')||'-')+"\n"+
-    "Vehículo: "+d.get('vehicle')+"\n"+
-    "Servicio: "+d.get('service')+"\n"+
-    "Detalles: "+(d.get('notes')||'-');
-  window.open('https://wa.me/19049553342?text='+encodeURIComponent(msg),'_blank','noopener');
-});
+const rates={"exterior":{"name":"Exterior Assault","prices":[75,85,85]},"recon":{"name":"Recon","prices":[100,120,130]},"execution":{"name":"Execution","prices":[140,160,180]},"reset":{"name":"Command Reset","prices":[260,270,290]},"control":{"name":"Command & Control","prices":[385,395,395]},"paint1":{"name":"One-Step Paint Correction","prices":[500,500,500]},"paint2":{"name":"Two-Step Paint Correction","prices":[700,750,750]},"paint3":{"name":"Three-Step Paint Correction","prices":[1050,1300,1300]},"headlights":{"name":"Headlight Restoration","prices":[130,130,130]}};
+const otherServices={"ceramic":"Recubrimiento cerámico","fleet":"Servicio para flotillas","maintenance":"Mantenimiento","engine":"Limpieza de motor","other":"Otro servicio / No estoy seguro"};
+const form=document.getElementById('quote'), service=document.getElementById('service'), kind=document.getElementById('vehicleType'), summary=document.getElementById('price-summary');
+const date=document.getElementById('date');
+const today=new Date(); date.min=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+const params=new URLSearchParams(location.search);
+if(Object.keys(rates).concat(Object.keys(otherServices)).includes(params.get('service'))) service.value=params.get('service');
+if(['car','suv','truck','other'].includes(params.get('vehicleType')))kind.value=params.get('vehicleType');
+function selectedPrice(){const item=rates[service.value], idx=['car','suv','truck'].indexOf(kind.value);return service.value==='headlights'?130:item&&idx>=0?item.prices[idx]:null;}
+function displayPrice(){const price=selectedPrice();summary.textContent=price!==null?'Precio del catálogo: '+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(price):service.value&&kind.value?'Precio: solicitar cotización personalizada.':'Selecciona el servicio y tipo de vehículo para ver el precio.';}
+service.addEventListener('change',displayPrice);kind.addEventListener('change',displayPrice);displayPrice();
+form.addEventListener('submit',function(event){event.preventDefault();const d=new FormData(form);const p=selectedPrice();const serviceName=rates[d.get('service')]?.name||otherServices[d.get('service')];const msg=["Hola FITZ'S Tactical Details, quiero solicitar una cita.","Nombre: "+d.get('name'),"Teléfono: "+(d.get('phone')||'-'),"Vehículo: "+d.get('vehicle'),"Tipo: "+kind.options[kind.selectedIndex].text,"Servicio: "+serviceName,"Precio del catálogo: "+(p!==null?'$'+p+' USD':'Por cotizar'),"Modalidad: "+d.get('location'),"Fecha preferida: "+(d.get('date')||'Flexible'),"Hora preferida: "+(d.get('time')||'Flexible'),"Detalles: "+(d.get('notes')||'-')].join('\n');window.location.href='https://wa.me/19049553342?text='+encodeURIComponent(msg);});
 </script>
 </body>
 </html>
